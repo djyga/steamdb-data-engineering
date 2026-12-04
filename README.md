@@ -8,11 +8,11 @@ Les données viennent du dump JSON public **[leinstay/steamdb](https://github.co
 (catalogue [Game Gauntlets](https://gamegauntlets.com), qui fusionne Steam, GOG, SteamSpy, GameFAQs,
 Metacritic, IGDB, HowLongToBeat, Wikidata et GameRankings). Il est mis à jour chaque nuit.
 
-| Fichier | Lignes | Taille | Lien (version utilisée : `2026-11-11`) |
+| Fichier | Lignes | Taille | Lien (version utilisée : `2026-12-03`) |
 |---|---|---|---|
-| `steamdb.json` | 199 523 | ~535 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-11-11/steamdb.json) |
-| `steamdb.min.json` | 199 523 | ~363 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-11-11/steamdb.min.json) |
-| `steamdb.min.json.gz` | 199 523 | ~55 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-11-11/steamdb.min.json.gz) |
+| `steamdb.json` | 203 313 | ~546 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.json) |
+| `steamdb.min.json` | 203 313 | ~370 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.min.json) |
+| `steamdb.min.json.gz` | 203 313 | ~57 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.min.json.gz) |
 
 - Schéma complet (clés, types, taux de remplissage) : [README de la source](https://github.com/leinstay/steamdb#schema)
 - Toutes les versions : [releases](https://github.com/leinstay/steamdb/releases)
@@ -24,11 +24,11 @@ Metacritic, IGDB, HowLongToBeat, Wikidata et GameRankings). Il est mis à jour c
 ## Récupérer les données
 
 ```bash
-# version figée utilisée par le projet (2026-11-11), reproductible
-python scripts/download_data.py
+# version figée utilisée par le projet (2026-12-03), reproductible
+python3 scripts/download_data.py
 
 # autre version ou autre fichier
-python scripts/download_data.py --tag latest --file steamdb.min.json.gz
+python3 scripts/download_data.py --tag latest --file steamdb.min.json.gz
 ```
 
 Le fichier est enregistré dans `data/raw/`.

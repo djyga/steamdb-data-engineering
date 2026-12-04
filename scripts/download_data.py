@@ -13,7 +13,7 @@ import urllib.request
 from pathlib import Path
 
 REPO = "leinstay/steamdb"
-DEFAULT_TAG = "2026-11-11"  # version utilisée par le projet
+DEFAULT_TAG = "2026-12-03" #j'ai changer la version de la db a une version plus recente avant de proceder au nettoyage la premiere version ete celle du #"2026-11-11"  # version utilisée par le projet
 FILES = ("steamdb.json", "steamdb.min.json", "steamdb.min.json.gz")
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 

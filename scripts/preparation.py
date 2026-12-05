@@ -49,9 +49,29 @@ def donnee_manquante(df):
     for col in ["genres", "categories", "tags", "languages"]:
         print(col, "listes vides :", (df[col].str.len() == 0).sum())
 
+#on corrige les 3 colonnes qui on le plus de faux 0 on les transformes en inconue (vide) toute ebnf aisant attentions a ne pas supprimer 
+#les vrai 0comme pour price_usd
+def corriger_valeurs(df):
+    for col in ["hltb_main_hours", "hltb_complete_hours", "average_playtime_hours"]:
+        df.loc[df[col] == 0, col] = np.nan
+
+    free2p = df["genres"].apply(lambda g: "Free To Play" in g or "Free to Play" in g)
+    prix_a_zero = free2p & df["price_usd"].isna()
+    df.loc[prix_a_zero, "price_usd"] = 0
+
+    incoherent = df["hltb_complete_hours"] < df["hltb_main_hours"]
+    df.loc[incoherent, "hltb_complete_hours"] = np.nan
+
+    print("jeux Free To Play :", free2p.sum())
+    print("prix vides mis à 0 :", prix_a_zero.sum())
+    print("complétion incohérente :", incoherent.sum())
+    return df
+
 if __name__ == "__main__":
     df = charger(FICHIER)
-    verifier(df)
+    #verifier(df)
     df = selectionner(df)
     print(df.shape)
+    #donnee_manquante(df)
+    df = corriger_valeurs(df)
     donnee_manquante(df)

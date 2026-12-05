@@ -5,7 +5,8 @@ from pathlib import Path
 # on construit le chemain du fichier telcharger 
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 FICHIER = RAW_DIR / "steamdb.min.json.gz"
-
+#dosier ou on va mettre les donne une fois tuos est nettoyer 
+CLEAN_DIR = RAW_DIR.parent / "clean"
 #on garde que les colonne que l'on a besoin les autres sont inutiles soit des liens image ou casi vide
 COLONNES = [
     "id", "kind", "name", "steam_appid", "release_date",
@@ -17,6 +18,17 @@ COLONNES = [
     "hltb_main_hours", "hltb_complete_hours",
     "metacritic_score", "metacritic_user_score",
 ]
+
+# genres écrits différemment selon les sources -> un seul nom
+SYNONYMES = {
+    "Role-playing (RPG)": "RPG", "Role-playing": "RPG",
+    "Sport": "Sports",
+    "Free to Play": "Free To Play",
+    "Simulator": "Simulation",
+    "Platformer": "Platform",
+    "Инди": "Indie",
+    "Приключенческие игры": "Adventure",
+}
 
 #lit le fichier du chemain et transforme en tab penda
 def charger(chemin):
@@ -91,6 +103,22 @@ def filtrer(df):
     df = appliquer_filtre(df, df["genres"].str.len() > 0, "au moins un genre", bilan)
     df = appliquer_filtre(df, df["price_usd"].notna(), "prix connue", bilan)
     print(pd.DataFrame(bilan).to_string())
+    #return df on met une copy pour ne pas avoir les avertissement de pandas 
+    return df.copy()
+
+# remplace les genres d'un jeu par leur nomm unifier sans doublons
+def unifier(genres):
+    resultat = []
+    for g in genres:
+        nom = SYNONYMES.get(g, g)
+        if nom not in resultat:
+            resultat.append(nom)
+    return resultat
+
+
+# applique unifier à tous les jeux dela db
+def harmoniser_genres(df):
+    df["genres"] = df["genres"].apply(unifier)
     return df
 
 
@@ -104,4 +132,5 @@ if __name__ == "__main__":
     #donnee_manquante(df)
     df=filtrer(df)
     print(df.shape)
-
+    df = harmoniser_genres(df)
+    print(df["genres"].explode().value_counts().head(15))

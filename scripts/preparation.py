@@ -18,7 +18,7 @@ COLONNES = [
     "metacritic_score", "metacritic_user_score",
 ]
 
-#lit le fichier du chemain et transdoeme en tab penda
+#lit le fichier du chemain et transforme en tab penda
 def charger(chemin):
     return pd.read_json(chemin, compression="gzip")
 
@@ -49,8 +49,8 @@ def donnee_manquante(df):
     for col in ["genres", "categories", "tags", "languages"]:
         print(col, "listes vides :", (df[col].str.len() == 0).sum())
 
-#on corrige les 3 colonnes qui on le plus de faux 0 on les transformes en inconue (vide) toute ebnf aisant attentions a ne pas supprimer 
-#les vrai 0comme pour price_usd
+#on corrige les valeurs pour ;es colonnes qui on le plus de faux 0  on les transformes en inconue (vide) toute ebnf aisant attentions a ne pas supprimer 
+#les vrai 0comme pour price_usd enfaite sans ca la suite de l'etude va etre fausse
 def corriger_valeurs(df):
     for col in ["hltb_main_hours", "hltb_complete_hours", "average_playtime_hours"]:
         df.loc[df[col] == 0, col] = np.nan
@@ -67,6 +67,33 @@ def corriger_valeurs(df):
     print("complétion incohérente :", incoherent.sum())
     return df
 
+#on applique un filtre et on voit il nous reste combien de jeu et leur nombre d'avis 
+def appliquer_filtre(df, garde, nom, bilan):
+    suppr = df[~garde]
+    df = df[garde]
+    bilan.append({
+        "filtre": nom,
+        "jeux_restants": len(df),
+        "jeux_suppr": len(suppr),
+        "avis_median_suppr": suppr["steam_reviews_count"].median(),
+        "avis_median_gardes": df["steam_reviews_count"].median(),
+    })
+    return df
+
+#on applique le filtre et on garde que les jeu aui ont que toutes les infos utils a notre etude 
+#et affiche le resultat 
+def filtrer(df):
+    bilan = []
+    df = appliquer_filtre(df, df["kind"] == "steam", "jeu Steam", bilan)
+    df = appliquer_filtre(df, df["hltb_main_hours"].notna(), "durée htlb connue", bilan)
+    df = appliquer_filtre(df, df["average_playtime_hours"].notna(), "temps de jeu connu", bilan)
+    df = appliquer_filtre(df, df["steam_reviews_count"] >= 10, "au moins 10 avis", bilan)
+    df = appliquer_filtre(df, df["genres"].str.len() > 0, "au moins un genre", bilan)
+    df = appliquer_filtre(df, df["price_usd"].notna(), "prix connue", bilan)
+    print(pd.DataFrame(bilan).to_string())
+    return df
+
+
 if __name__ == "__main__":
     df = charger(FICHIER)
     #verifier(df)
@@ -74,4 +101,7 @@ if __name__ == "__main__":
     print(df.shape)
     #donnee_manquante(df)
     df = corriger_valeurs(df)
-    donnee_manquante(df)
+    #donnee_manquante(df)
+    df=filtrer(df)
+    print(df.shape)
+

@@ -122,6 +122,26 @@ def harmoniser_genres(df):
     return df
 
 
+# transforme une colonne de liste en colonnes 0/1 
+# pour que auqnd on fait ACP et K-means et lanalyse descriminante on puisse travailler directement 
+#et on arde seulement les les tag qui sont a un sertain seuil a savoir apres jai mis 1% donc 
+def encoder_liste(df, col, prefixe, seuil):
+    dummies = df[col].str.join("|").str.get_dummies()
+    part = dummies.mean()
+    dummies = dummies.loc[:, part >= seuil]
+    return dummies.add_prefix(prefixe)
+
+# decoupe le nombre de proprietaires SteamSpy (platofrme qui estime combien de perssone on chaque jeu steam ) donne une borne basse en 5 classes
+# de 1 = tres peu de joueurs a 5 = beaucoup de joueurs
+def classes_proprietaires(df):
+    df["classe_proprietaires"] = pd.cut(
+        df["steamspy_owners"],
+        bins=[0, 10_000, 75_000, 350_000, 1_500_000, np.inf],
+        labels=[1, 2, 3, 4, 5],
+    )
+    print(df["classe_proprietaires"].value_counts(dropna=False).sort_index().to_string())
+    return df
+
 if __name__ == "__main__":
     df = charger(FICHIER)
     #verifier(df)
@@ -133,4 +153,7 @@ if __name__ == "__main__":
     df=filtrer(df)
     print(df.shape)
     df = harmoniser_genres(df)
-    print(df["genres"].explode().value_counts().head(15))
+    genres_01 = encoder_liste(df, "genres", "genre_", 0.01)
+    tags_01 = encoder_liste(df, "tags", "tag_", 0.01)
+    print(genres_01.shape, tags_01.shape)
+    df = classes_proprietaires(df)

@@ -30,6 +30,12 @@ SYNONYMES = {
     "Приключенческие игры": "Adventure",
 }
 
+# variables pour passe en log
+# log1p pour ceux qui peuvent avoir des val 0 comme le prix des jeux gratuit
+A_LOG = ["hltb_main_hours", "hltb_complete_hours", "average_playtime_hours",
+         "ratio_achevement", "steam_reviews_count", "steamspy_owners"]
+A_LOG1P = ["prix_usd", "prix_par_heure", "prix_par_heure_joue", "steam_recent_count"]
+
 #lit le fichier du chemain et transforme en tab penda
 def charger(chemin):
     return pd.read_json(chemin, compression="gzip")
@@ -142,6 +148,39 @@ def classes_proprietaires(df):
     print(df["classe_proprietaires"].value_counts(dropna=False).sort_index().to_string())
     return df
 
+# borne inf de Wilson la part d'avis positif corrigee selon le nombre d'avis
+# enfaite cest logique que un 100 % sur 3 avis ca vaut moin que 95  sur 10 000 avis
+def wilson(positifs, total, z=1.96):
+    p = positifs / total
+    centre = p + z**2 / (2 * total)
+    marge = z * np.sqrt(p * (1 - p) / total + z**2 / (4 * total**2))
+    return (centre - marge) / (1 + z**2 / total)
+
+
+# on cree des nouvelles variables utiles pour etudier les donnees
+# prix en dollar pas en centime, ratio d'achevement(temp joue/dure de histoire) , prix par heure, score de wilson(la note des avis corrige )
+def variables_derivees(df):
+    df["prix_usd"] = df["price_usd"] / 100
+    df["ratio_achevement"] = df["average_playtime_hours"] / df["hltb_main_hours"]
+    df["prix_par_heure"] = df["prix_usd"] / df["hltb_main_hours"]
+    df["prix_par_heure_joue"] = df["prix_usd"] / df["average_playtime_hours"]
+    positifs = df["steam_reviews_percent"] / 100 * df["steam_reviews_count"]
+    df["wilson"] = wilson(positifs, df["steam_reviews_count"])
+    print(df[["ratio_achevement", "prix_par_heure", "prix_par_heure_joue", "wilson"]].describe().round(2).to_string())
+    return df
+
+# passe en log les variable etale  puis les standardise 
+# pour que les heures et prix et les nombres d'avis soient comparables dans l'acp et les k-means
+def transformer(df):
+    for col in A_LOG:
+        df["log_" + col] = np.log(df[col])
+    for col in A_LOG1P:
+        df["log_" + col] = np.log1p(df[col])
+    a_standardiser = ["log_" + c for c in A_LOG + A_LOG1P] + ["wilson", "steam_reviews_percent", "metacritic_score"]
+    for col in a_standardiser:
+        df["z_" + col] = (df[col] - df[col].mean()) / df[col].std()
+    return df
+
 if __name__ == "__main__":
     df = charger(FICHIER)
     #verifier(df)
@@ -157,3 +196,6 @@ if __name__ == "__main__":
     tags_01 = encoder_liste(df, "tags", "tag_", 0.01)
     print(genres_01.shape, tags_01.shape)
     df = classes_proprietaires(df)
+    df = variables_derivees(df)
+    df = transformer(df)
+    print(df.shape)

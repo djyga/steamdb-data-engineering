@@ -185,11 +185,11 @@ def transformer(df):
 # enregistrement des donnees nettoyees dans le dossier  data/clean :
 # steam_clean.csv ----> un jeu par ligne avec toute nos variable et aussi les genres en 0/1 etsteam_tags.csv -----> la matrice jeu x tag pour faire lacp sur les tags
 
-def exporter(df, genres_01, tags_01):
+def exporter(df, genres_01,categories_01,langues_01, tags_01):
     CLEAN_DIR.mkdir(parents=True, exist_ok=True)
     for col in ["genres", "categories", "tags", "languages"]:
         df[col] = df[col].str.join("|")
-    final = pd.concat([df, genres_01], axis=1)
+    final = pd.concat([df, genres_01,categories_01,langues_01], axis=1)
     final.to_csv(CLEAN_DIR / "steam_clean.csv", index=False)
     tags_01.insert(0, "id", df["id"])
     tags_01.to_csv(CLEAN_DIR / "steam_tags.csv", index=False)
@@ -208,9 +208,11 @@ if __name__ == "__main__":
     df = harmoniser_genres(df)
     genres_01 = encoder_liste(df, "genres", "genre_", 0.01)
     tags_01 = encoder_liste(df, "tags", "tag_", 0.01)
+    categories_01 = encoder_liste(df, "categories", "cat_", 0.01)  
+    langues_01 = encoder_liste(df, "languages", "lang_", 0.01)  
     print(genres_01.shape, tags_01.shape)
     df = classes_proprietaires(df)
     df = variables_derivees(df)
     df = transformer(df)
     print(df.shape)
-    exporter(df, genres_01, tags_01)
+    exporter(df, genres_01, categories_01, langues_01, tags_01)

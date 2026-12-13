@@ -5,7 +5,10 @@ import numpy as np
 from sklearn.decomposition import PCA
 from sklearn.preprocessing import StandardScaler
 from sklearn.cluster import KMeans
-from sklearn.metrics import silhouette_score
+from sklearn.metrics import silhouette_score ,accuracy_score, confusion_matrix
+from sklearn.discriminant_analysis import LinearDiscriminantAnalysis
+from sklearn.model_selection import cross_val_predict, StratifiedKFold
+
 
 # dossier ou sont les donnees nettoyees et dossier et enregistrement des graphiques
 CLEAN_DIR = Path(__file__).resolve().parent.parent / "data" / "clean"
@@ -36,6 +39,15 @@ VARIABLES_KMEANS = ["log_hltb_main_hours", "log_ratio_achevement", "log_prix_usd
 #genres croisee avec les clusters a la fin
 GENRES_CROISEMENT = ["genre_Action", "genre_Adventure", "genre_RPG", "genre_Strategy",
                      "genre_Simulation", "genre_Casual", "genre_Indie", "genre_Free To Play"]
+
+#on fait 7 contrastes pour la discriminante du plus rare au plus frequent
+# un jeu a souvent plusieurs genres donc on lui donne celui qui est le moin present ici
+GENRES_DISCRIMINANTE = ["Racing", "RPG", "Strategy", "Simulation", "Casual", "Action", "Adventure"]
+
+#variables pour la discriminante sur le genre dure engagement prix note et popularite
+VARIABLES_DISCRIMINANTE = ["log_hltb_main_hours", "log_ratio_achevement", "log_prix_usd", "wilson", "log_steam_reviews_count"]
+
+
 # lit le fichier nettoyee en csv apres la preparation et le transforme sous la forem de tab pandas
 def charger():
     return pd.read_csv(CLEAN_DIR / "steam_clean.csv")
@@ -156,6 +168,80 @@ def kmeans(df, k):
     print(genres.round(0).T.to_string())
     return df
 
+#donne a chaque jeu son genre principal parmi les 7
+#on parcourt du plus frequent au plus rare le dernier ecrit gagne
+def genre_principal(df):
+    df["genre_principal"] = None
+    for genre in reversed(GENRES_DISCRIMINANTE):
+        df.loc[df["genre_" + genre] == 1, "genre_principal"] = genre
+    print(df["genre_principal"].value_counts().to_string())
+    return df
+
+
+#validation croisee en 5 pli on entraine sur 4/5 des jeux et on predit le 1/5 restant 5 fois 
+#comme ca chaque jeu est predit par un modele qui ne l'a jamais vu
+#on affiche le taux de bonne classification la matrice de confusion et le score du hasard pour comparer
+def evaluer(X, y, titre):
+    print(titre)
+    plis = StratifiedKFold(n_splits=5, shuffle=True, random_state=42)
+    modele = LinearDiscriminantAnalysis()
+    prediction = cross_val_predict(modele, X, y, cv=plis)
+    taux = accuracy_score(y, prediction) * 100
+    print("taux de bonne classification :", round(taux, 1), "%")
+    classes = sorted(y.unique())
+    matrice = confusion_matrix(y, prediction, labels=classes)
+    matrice = pd.DataFrame(matrice, index=classes, columns=classes)
+    print(matrice.to_string())
+
+    hasard = y.value_counts(normalize=True).max() * 100
+    print("hasard (classe la plus frequente) :", round(hasard, 1), "%")
+    return matrice
+
+
+#discriminante 1 est ce qu'on retrouve le genre avec la dure et lengagement et le prix
+def discriminante_genre(df):
+    df = genre_principal(df)
+
+    colonnes = VARIABLES_DISCRIMINANTE + ["genre_principal"]
+    donnees = df.dropna(subset=colonnes)
+
+    y = donnees["genre_principal"]
+    X = donnees[VARIABLES_DISCRIMINANTE]
+    return evaluer(X, y, "discriminante sur le genre")
+
+
+#classe un jeu selon son ratio d'achevement
+#moins de 0.5 ca veux dire on joue moins de la moitie de lhistoire entre 0.5 et 1.5 veux fini plus de 1.5 cest rejoue
+def profil_achevement(ratio):
+    if ratio < 0.5:
+        return "abandonne"
+    if ratio <= 1.5:
+        return "fini"
+    return "rejoue"
+
+
+#discriminante 2 peut on prevoir l'abandon avant lachat
+#on n'utilise que ce qu'on connait avant d'acheter duree hltb prix genres et tags
+def discriminante_profil(df):
+    df["profil"] = df["ratio_achevement"].apply(profil_achevement)
+    print(df["profil"].value_counts().to_string())
+
+    colonnes_genres = []
+    for colonne in df.columns:
+        if colonne.startswith("genre_") and colonne != "genre_principal":
+            colonnes_genres.append(colonne)
+
+    colonnes = ["id", "profil", "log_hltb_main_hours", "log_prix_usd"] + colonnes_genres
+    donnees = df[colonnes]
+
+    tags = pd.read_csv(CLEAN_DIR / "steam_tags.csv")
+    donnees = pd.merge(donnees, tags, on="id")
+    donnees = donnees.dropna()
+
+    y = donnees["profil"]
+    X = donnees.drop(columns=["id", "profil"])
+    return evaluer(X, y, "discriminante sur le profil d'achevement (avant achat)")
+
 if __name__ == "__main__":
     df = charger()
     print(df.shape)
@@ -164,3 +250,5 @@ if __name__ == "__main__":
     graphiques_acp(modele, correlations)
     choisir_k(df)
     df = kmeans(df, 4)
+    discriminante_genre(df)
+    discriminante_profil(df)

@@ -1,0 +1,24 @@
+# theme du dashboard v2 : fond bleu nuit un peu comme steam, police inter et coins arrondis
+[theme]
+base = "dark"
+primaryColor = "#66c0f4"
+backgroundColor = "#0b1220"
+secondaryBackgroundColor = "#131c2e"
+textColor = "#d6dde8"
+borderColor = "#1f2a3d"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
+headingFontWeights = [700, 600, 600, 600, 600, 600]
+baseRadius = "0.6rem"
+showSidebarBorder = true
+# couleurs des graphiques quand on met pas de couleur a la main
+chartCategoricalColors = ["#66c0f4", "#a4d007", "#f0a35e", "#c58af9", "#ef6f6c", "#4fd1c5", "#f6d365", "#8f98a0"]
+
+[theme.sidebar]
+backgroundColor = "#0f1828"
+
+[server]
+headless = true
+
+# on cache le bouton deploy en haut a droite
+[client]
+toolbarMode = "minimal"

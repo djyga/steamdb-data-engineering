@@ -76,15 +76,21 @@ def acp(df):
     z = StandardScaler().fit_transform(donnees)
     modele = PCA()
     coords = modele.fit_transform(z)
-    noms_axes = ["axe" + str(i + 1) for i in range(len(VARIABLES_ACP))]
+    #on crer les axes seon le nbr de var 
+    noms_axes = []
+    for i in range(len(VARIABLES_ACP)):
+        noms_axes.append("axe" + str(i + 1))
     inertie = pd.DataFrame({
         "inertie_%": modele.explained_variance_ratio_ * 100,
         "cumul_%": modele.explained_variance_ratio_.cumsum() * 100,
     }, index=noms_axes)
     print(len(donnees), "jeux dans l'acp")
     print(inertie.round(1).to_string())
-    correlations = pd.DataFrame(modele.components_.T * np.sqrt(modele.explained_variance_),
-                                index=VARIABLES_ACP, columns=noms_axes)
+    #on calcule la correlations entre chaque varriable et chaque axe
+    correlations = pd.DataFrame(index=VARIABLES_ACP, columns=noms_axes, dtype=float)
+    for i in range(len(noms_axes)):
+        for j in range(len(VARIABLES_ACP)):
+            correlations.iloc[j, i] = np.corrcoef(z[:, j], coords[:, i])[0, 1]
     print(correlations.iloc[:, :3].round(2).to_string())
     return modele, coords, correlations
 
@@ -221,7 +227,7 @@ def profil_achevement(ratio):
 
 
 #discriminante 2 peut on prevoir l'abandon avant lachat
-#on n'utilise que ce qu'on connait avant d'acheter duree hltb prix genres et tags
+#poue aavoir si on peux devinier avant dacher un jeu si il va etre abondonner ou pas
 def discriminante_profil(df):
     df["profil"] = df["ratio_achevement"].apply(profil_achevement)
     print(df["profil"].value_counts().to_string())
@@ -242,6 +248,53 @@ def discriminante_profil(df):
     X = donnees.drop(columns=["id", "profil"])
     return evaluer(X, y, "discriminante sur le profil d'achevement (avant achat)")
 
+#la partie 5 cest juste pour voir si les joueurs finissent les jeux et lesquels sont abandonne
+def abandon_par_genre(df):
+    total = len(df)
+    abandonnes = len(df[df["profil"] == "abandonne"])
+    print("jeux abandonnes :", round(abandonnes / total * 100, 1), "%")
+
+    for genre in GENRES_DISCRIMINANTE:
+        #onflitre par jenre pour pour le genre no regarde lequl on ete abondonne
+        jeux = df[df["genre_principal"] == genre]
+        jeux_abandonnes = jeux[jeux["profil"] == "abandonne"]
+        pourcentage = len(jeux_abandonnes) / len(jeux) * 100
+        print(genre, round(pourcentage, 1), "% abandonnes")
+
+
+#est ce que les jeux abandonnes sont moins bien note on fait aussi une comparaison de la note de wilson mediane pour les 3 profils
+#jai pris la mediane vu que quand jai fait avec la moyenne javias pas pense au jeu ou il ya des val trop extremes 
+def note_par_profil(df):
+    for profil in ["abandonne", "fini", "rejoue"]:
+        jeux = df[df["profil"] == profil]
+        note = jeux["wilson"].median()
+        print(profil, ": note wilson", round(note, 2))
+
+#on voie sui les jeu qui coutent cher a une plus grande duree de vie
+#on prend juste les jeu payant les autres n'ont pas de prix a compaer 
+def prix_et_duree(df):
+    payants = df[df["prix_usd"] > 0]
+    correlation = payants["log_prix_usd"].corr(payants["log_hltb_main_hours"])
+    print("correlation prix / duree :", round(correlation, 2))
+
+
+#combien coute une heure de jeu pourselon le  genre 
+#et on compare les jeu qui sont de petit studio ou independent 
+#ofc on garde ue les jeux qui on un prix sion prix par heure cest 0 
+def cout_par_heure(df):
+    payants = df[df["prix_usd"] > 0]
+
+    for genre in GENRES_DISCRIMINANTE:
+        jeux = payants[payants["genre_principal"] == genre]
+        cout = jeux["prix_par_heure"].median()
+        print(genre, ":", round(cout, 2), "$ par heure")
+
+    indes = payants[payants["genre_Indie"] == 1]
+    autres = payants[payants["genre_Indie"] == 0]
+    print("independants :", round(indes["prix_par_heure"].median(), 2), "$ par heur")
+    print("autres :", round(autres["prix_par_heure"].median(), 2), "$ par heure")
+
+
 if __name__ == "__main__":
     df = charger()
     print(df.shape)
@@ -252,3 +305,7 @@ if __name__ == "__main__":
     df = kmeans(df, 4)
     discriminante_genre(df)
     discriminante_profil(df)
+    abandon_par_genre(df)
+    note_par_profil(df)
+    prix_et_duree(df)
+    cout_par_heure(df)

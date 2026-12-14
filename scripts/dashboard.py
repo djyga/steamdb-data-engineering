@@ -3,6 +3,7 @@ import plotly.express as px
 from pathlib import Path
 from dash import Dash, html, dcc, dash_table, Input, Output
 import dash_bootstrap_components as dbc
+from exploration import profil_achevement
 
 # dossier ou sont les donnees nettoyees par preparation.py
 CLEAN_DIR = Path(__file__).resolve().parent.parent / "data" / "clean"
@@ -12,6 +13,11 @@ CLEAN_DIR = Path(__file__).resolve().parent.parent / "data" / "clean"
 df = pd.read_csv(CLEAN_DIR / "steam_clean.csv")
 df["annee"] = pd.to_datetime(df["release_date"], errors="coerce").dt.year
 df["heures_par_dollar"] = df["average_playtime_hours"] / df["prix_usd"]
+#on prend la fonction profil_achevement de exploration comme ca c'est les meme profils que dans l'analyse
+df["profil"] = df["ratio_achevement"].apply(profil_achevement)
+
+#couleur de chaque profil : rouge abandonne, bleu fini, vert rejoue
+COULEURS_PROFIL = {"abandonne": "#e8664f", "fini": "#66c0f4", "rejoue": "#a4d007"}
 
 # on recupere la liste des genrea partir des colonnes genre_ en enlevant le prefixe
 GENRES = [c.replace("genre_", "") for c in df.columns if c.startswith("genre_")]
@@ -20,18 +26,21 @@ GENRES = [c.replace("genre_", "") for c in df.columns if c.startswith("genre_")]
 COLONNES_TABLEAU = {
     "name": "Jeu", "prix_usd": "Prix ($)", "hltb_main_hours": "Durée HLTB (h)",
     "average_playtime_hours": "Temps joué (h)", "ratio_achevement": "Ratio d'achèvement",
-    "prix_par_heure": "Prix par heure ($)", "wilson": "Note (Wilson)",
+    "profil": "Profil", "prix_par_heure": "Prix par heure ($)", "wilson": "Note (Wilson)",
 }
 
 # les memes variables que dans exploration.py pour la matrice de correlation
-VARIABLES_CORR = [
-    "log_hltb_main_hours", "log_hltb_complete_hours", "log_average_playtime_hours",
-    "log_ratio_achevement", "log_steam_reviews_count", "log_steamspy_owners",
-    "log_steam_recent_count", "log_prix_usd",
-    "steam_reviews_percent", "steam_recent_percent", "wilson",
-    "metacritic_score", "metacritic_user_score", "achievements",
-    "discount_percent", "log_prix_par_heure", "log_prix_par_heure_joue",
-]
+#et le nom qu'on affiche a la place du nom de la colonne sinon c'est illisible
+VARIABLES_CORR = {
+    "log_hltb_main_hours": "Durée histoire", "log_hltb_complete_hours": "Durée 100 %",
+    "log_average_playtime_hours": "Temps joué", "log_ratio_achevement": "Ratio d'achèvement",
+    "log_steam_reviews_count": "Nombre d'avis", "log_steamspy_owners": "Propriétaires",
+    "log_steam_recent_count": "Avis récents", "log_prix_usd": "Prix",
+    "steam_reviews_percent": "% avis positifs", "steam_recent_percent": "% avis positifs récents",
+    "wilson": "Note Wilson", "metacritic_score": "Note presse", "metacritic_user_score": "Note joueurs",
+    "achievements": "Succès", "discount_percent": "Remise",
+    "log_prix_par_heure": "Prix par heure", "log_prix_par_heure_joue": "Prix par heure jouée",
+}
 
 # couleur principale des graphiques
 BLEU = "#66c0f4"
@@ -65,7 +74,8 @@ def tuile(id_chiffre, texte):
 # calcule la matrice de correlation et la dessine en couleurs avec la valeur dans chaque case
 # il sont en rouge quand les deux variables augmentent ensembleet  bleu quand l'une monte et l'autre baisse
 def graphique_correlation():
-    corr = df[VARIABLES_CORR].corr().round(2)
+    corr = df[list(VARIABLES_CORR)].corr().round(2)
+    corr = corr.rename(index=VARIABLES_CORR, columns=VARIABLES_CORR)
     fig = px.imshow(corr, text_auto=True, color_continuous_scale="RdBu_r", zmin=-1, zmax=1,
                     title="Matrice de corrélation")
     fig.update_layout(height=750)
@@ -164,11 +174,14 @@ def filtrer(genre, prix, duree, annees):
     garde = garde & (df["hltb_main_hours"] >= duree[0])
     if genre != "Tous":
         garde = garde & (df["genre_" + genre] == 1)
-    choix = df[garde]
+    #on trie par nombre d'avis comme ca le tableau commence par les jeux connue
+    choix = df[garde].sort_values("steam_reviews_count", ascending=False)
 
     # nuage de points en log pour homogeniser le tous 
+    #et chaque point a la couleur de son profil
     nuage = px.scatter(choix, x="hltb_main_hours", y="average_playtime_hours", hover_name="name",
-                       log_x=True, log_y=True, opacity=0.4, color_discrete_sequence=[BLEU],
+                       color="profil", color_discrete_map=COULEURS_PROFIL,
+                       log_x=True, log_y=True, opacity=0.4,
                        labels={"hltb_main_hours": "durée HowLongToBeat (h)", "average_playtime_hours": "temps joué moyen (h)"},
                        title="Durée prévue vs temps réellement joué")
     # histogramme du ratio en log 0 veut dire que les joueur jouen t autant que la duree de lhistoire

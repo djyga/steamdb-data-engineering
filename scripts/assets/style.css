@@ -82,10 +82,20 @@ h2, h5, label {
     --Dash-Text-Strong: #ffffff;
     --Dash-Text-Primary: #c7d5e0;
     --Dash-Text-Weak: #8f98a0;
+    /* les chiffres des curseur apres la valeur choisi on les voyait pas */
+    --Dash-Text-Disabled: #8f98a0;
     --Dash-Stroke-Strong: #3d6c8d;
     --Dash-Stroke-Weak: #2a475e;
 }
 
 .dash-table-container .previous-next-container {
     color: #c7d5e0;
+}
+
+/* bouton pour changer de page dans le tab ils etait blanc de base */
+.dash-table-container .previous-next-container button {
+    background: #2a475e;
+    color: #ffffff;
+    border: none;
+    border-radius: 6px;
 }

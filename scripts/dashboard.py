@@ -3,7 +3,7 @@ import plotly.express as px
 from pathlib import Path
 from dash import Dash, html, dcc, dash_table, Input, Output
 import dash_bootstrap_components as dbc
-from exploration import profil_achevement
+from methode.evaluation import profil_achevement
 
 # dossier ou sont les donnees nettoyees par preparation.py
 CLEAN_DIR = Path(__file__).resolve().parent.parent / "data" / "clean"

@@ -5,3 +5,4 @@ scikit-learn
 plotly
 dash
 dash-bootstrap-components
+streamlit

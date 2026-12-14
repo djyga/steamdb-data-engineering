@@ -1,3 +1,5 @@
+# On garde ce fichier pour l'instant et on le supprimera plus tard si besoin
+
 import pandas as pd
 import matplotlib.pyplot as plt
 from pathlib import Path
@@ -298,7 +300,7 @@ def cout_par_heure(df):
 if __name__ == "__main__":
     df = charger()
     print(df.shape)
-    corr = matrice_correlation(df)
+    #matrice_correlation(df)
     modele, coords, correlations = acp(df)
     graphiques_acp(modele, correlations)
     choisir_k(df)

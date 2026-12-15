@@ -301,7 +301,7 @@ if genre != "Tous":
 choix = df[garde].sort_values("steam_reviews_count", ascending=False)
 st.sidebar.caption(f"{len(choix)} jeux sur {len(df)}")
 
-st.title("Les joueurs finissent-ils leurs jeux ?")
+st.title("Quels jeux valent vraiment leur prix ?")
 onglet_explorer, onglet_acp, onglet_kmeans, onglet_fiche, onglet_classement, onglet_correlations = st.tabs(
     ["Explorer", "ACP", "K-means", "Fiche jeu", "Classement", "Corrélations"])
 

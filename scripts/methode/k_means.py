@@ -6,7 +6,7 @@ from const import VARIABLES_KMEANS, FIG_DIR, GENRES_CROISEMENT
 
 # On teste k de 2 a 8 pour choisir le nombre de cluster optimal
 # Calcule le coude et le score de la silhouette pour choisir le k optimal
-# Retourne un fichier avec le coude et le score de la silhouette
+#on enregistre la courbe du coude et celle de la silouhaitte 
 def choisir_k(df):
     z = StandardScaler().fit_transform(df[VARIABLES_KMEANS].dropna())
     liste_k = list(range(2, 9))
@@ -30,7 +30,8 @@ def choisir_k(df):
     plt.savefig(FIG_DIR / "kmeans_choix_k.png")
     plt.close()
 
-# Calcule le kmeans avec le k choisi en argument puis on décrit chaque cluster avec les médianes et on regarde les proportions de chaque genre dans chaque cluster
+# Calcule le kmeans avec le k choisi en argument puis on décrit chaque cluster avec les médianes
+#et on regarde les proportions de chaque genre dans chaque cluster
 # Retourne la dataFrame avec une nouvelle colonne "cluster"
 def kmeans(df, k):
     donnees = df[VARIABLES_KMEANS].dropna()

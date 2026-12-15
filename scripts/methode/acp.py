@@ -6,8 +6,8 @@ from sklearn.preprocessing import StandardScaler
 from const import FIG_DIR, VARIABLES_ACP
 
 # On calcule l'acp sur les variables quantitatives
-# On enlève les jeux avec une case vide puis on centre-réduit les variables
-# Retourne et affiche le % d'inertie de chaque axe et la correlation de chaque variable avec les 3 premiers axes
+# On enlève les jeux avec une case vide puis on centre-réduit les variables m =) eqt=1
+# affiche le % d'inertie et la correlation de chaque variable avec les 3 premiers axes
 def acp(df):
     donnees = df[VARIABLES_ACP].dropna()
     z = StandardScaler().fit_transform(donnees)
@@ -32,8 +32,8 @@ def acp(df):
     return modele, coords, correlations
 
 # Dessine les 2 graphiques de l'acp et les enregistres dans le dossier figures
-# Retroune un ebouli le % d'inertie de chaque axe en barres et le cumul en rouge pour voir combien d'axes garder
-# Et un cercle des correlations une fleche par variable sur les axes 1 et 2
+# une image pour le % d'inertie de chaque axe en barres et le cumul en rouge pour voir combien d'axes garder
+# une image pour le cercle des correlations une fleche par variable sur les axes 1 et 2
 
 def graphiques_acp(modele, correlations):
     FIG_DIR.mkdir(exist_ok=True)

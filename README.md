@@ -1,45 +1,71 @@
-# SteamDB – Data Engineering
+# Quels jeux valent vraiment leur prix ?
 
-Projet de data engineering sur un catalogue d'environ 200 000 jeux vidéo (Steam + GOG) : prix, scores et métadonnées.
+Projet d'analyse de données sur un catalogue d'environ 200 000 jeux vidéo Steam.
+On croise le prix, le temps de jeu sur Steam et la durée HowLongToBeat pour voir
+combien coûte une heure de jeu selon le genre, et si les jeux sont finis ou abandonnés.
 
-## Source des données
+## Données
 
-Les données viennent du dump JSON public **[leinstay/steamdb](https://github.com/leinstay/steamdb)**
-(catalogue [Game Gauntlets](https://gamegauntlets.com), qui fusionne Steam, GOG, SteamSpy, GameFAQs,
-Metacritic, IGDB, HowLongToBeat, Wikidata et GameRankings). Il est mis à jour chaque nuit.
+Les données viennent du dump JSON public [leinstay/steamdb](https://github.com/leinstay/steamdb),
+qui regroupe Steam, SteamSpy, HowLongToBeat, Metacritic, IGDB et d'autres sources.
 
-| Fichier | Lignes | Taille | Lien (version utilisée : `2026-12-03`) |
+| Fichier | Jeux | Taille | Version utilisée |
 |---|---|---|---|
-| `steamdb.json` | 203 313 | ~546 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.json) |
-| `steamdb.min.json` | 203 313 | ~370 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.min.json) |
-| `steamdb.min.json.gz` | 203 313 | ~57 Mo | [télécharger](https://github.com/leinstay/steamdb/releases/download/2026-12-03/steamdb.min.json.gz) |
+| `steamdb.min.json.gz` | 203 313 | ~57 Mo | 3 décembre 2026 |
 
-- Schéma complet (clés, types, taux de remplissage) : [README de la source](https://github.com/leinstay/steamdb#schema)
-- Toutes les versions : [releases](https://github.com/leinstay/steamdb/releases)
-- Licence des données source : GPL-3.0
-
-> Le fichier fait plus de 100 Mo, la limite de GitHub. Il n'est donc **pas versionné** ici
-> (`data/` est dans le `.gitignore`) : on le télécharge avec le script ci-dessous.
-
-## Récupérer les données
+Cette version on la télécharge depuis la [release du dépôt](https://github.com/justsamyyyy/steamdb-data-engineering/releases/tag/data-2026-12-03) :
 
 ```bash
-# version figée utilisée par le projet (2026-12-03), reproductible
-python3 scripts/download_data.py
-
-# autre version ou autre fichier
-python3 scripts/download_data.py --tag latest --file steamdb.min.json.gz
+gh release download data-2026-12-03 -R justsamyyyy/steamdb-data-engineering -p steamdb.min.json.gz -D data/raw
 ```
 
-Le fichier est enregistré dans `data/raw/`.
+- Description des colonnes : [README de la source](https://github.com/leinstay/steamdb#schema)
+- Licence des données : GPL-3.0
+
+## Installation
+
+Python 3.11 ou plus.
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## Lancer le projet
+
+Depuis la racine du dépôt :
+
+```bash
+python3 scripts/preparation.py          # nettoyage, crée data/clean/
+cd scripts/methode
+python3 main.py                         # ACP, K-means, analyses discriminantes
+python3 figures.py                      # graphiques dans figures/rapport/
+cd ../..
+streamlit run scripts/dashboard_v2.py   # tableau de bord
+```
 
 ## Structure
 
 ```
 .
 ├── data/
-│   └── raw/            # données brutes téléchargées (non versionnées)
+│   ├── raw/                  # données brutes (non versionnées)
+│   └── clean/                # données nettoyées
+├── figures/                  # graphiques générés (non versionnés)
 ├── scripts/
-│   └── download_data.py
+│   ├── download_data.py      # téléchargement des données brutes
+│   ├── preparation.py        # nettoyage des données
+│   ├── dashboard_v2.py       # tableau de bord Streamlit
+│   └── methode/
+│       ├── const.py          # variables des analyses
+│       ├── clean_data.py     # chargement, corrélations, genre principal
+│       ├── acp.py            # ACP
+│       ├── k_means.py        # K-means
+│       ├── evaluation.py     # analyses discriminantes, abandon, prix par heure
+│       ├── figures.py        # graphiques du rapport
+│       └── main.py           # lance toutes les analyses
+├── .streamlit/config.toml    # thème du tableau de bord
+├── requirements.txt
 └── README.md
 ```

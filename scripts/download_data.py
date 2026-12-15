@@ -14,11 +14,14 @@ from pathlib import Path
 
 REPO = "leinstay/steamdb"
 DEFAULT_TAG = "2026-12-03" #j'ai changer la version de la db a une version plus recente avant de proceder au nettoyage la premiere version ete celle du #"2026-11-11"  # version utilisée par le projet
+COPIE = "https://github.com/justsamyyyy/steamdb-data-engineering/releases/download/data-2026-12-03"
 FILES = ("steamdb.json", "steamdb.min.json", "steamdb.min.json.gz")
 RAW_DIR = Path(__file__).resolve().parent.parent / "data" / "raw"
 
 
 def build_url(tag: str, filename: str) -> str:
+    if tag == DEFAULT_TAG:
+        return f"{COPIE}/{filename}"
     if tag == "latest":
         return f"https://github.com/{REPO}/releases/latest/download/{filename}"
     return f"https://github.com/{REPO}/releases/download/{tag}/{filename}"
@@ -44,7 +47,7 @@ def download(url: str, dest: Path) -> None:
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tag", default=DEFAULT_TAG, help=f"tag de release ou 'latest' (défaut : {DEFAULT_TAG})")
-    parser.add_argument("--file", default="steamdb.json", choices=FILES, help="fichier à télécharger")
+    parser.add_argument("--file", default="steamdb.min.json.gz", choices=FILES, help="fichier à télécharger")
     parser.add_argument("--force", action="store_true", help="re-télécharger même si le fichier existe")
     args = parser.parse_args()
 

@@ -29,6 +29,7 @@ def choisir_k(df):
     plt.tight_layout()
     plt.savefig(FIG_DIR / "kmeans_choix_k.png")
     plt.close()
+    return liste_k, inerties, silhouettes
 
 # Calcule le kmeans avec le k choisi en argument puis on décrit chaque cluster avec les médianes
 #et on regarde les proportions de chaque genre dans chaque cluster

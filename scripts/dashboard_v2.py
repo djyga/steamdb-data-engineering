@@ -58,6 +58,24 @@ COLONNES_TABLEAU = {
     "average_playtime_hours": "Temps joué (h)", "ratio_achevement": "Ratio d'achèvement",
     "profil": "Profil", "prix_par_heure": "Prix par heure ($)", "wilson": "Note (Wilson)",
 }
+#le format de ces colonnes avec une petite explication quand on passe la souris sur le titre
+#c'est le meme pour le tableau de l'onglet explorer et celui des jeux proches dans la fiche
+FORMAT_TABLEAU = {
+    "Prix ($)": st.column_config.NumberColumn(format="%.2f"),
+    "Durée HLTB (h)": st.column_config.NumberColumn(format="%.1f", help="durée de l'histoire principale d'après HowLongToBeat"),
+    "Temps joué (h)": st.column_config.NumberColumn(format="%.1f", help="temps de jeu moyen des joueurs Steam"),
+    "Ratio d'achèvement": st.column_config.NumberColumn(format="%.2f",
+                                                        help="temps joué / durée de l'histoire, 1 = joué juste le temps de l'histoire"),
+    "Prix par heure ($)": st.column_config.NumberColumn(format="%.2f", help="prix / durée de l'histoire"),
+    "Note (Wilson)": st.column_config.NumberColumn(format="%.2f", help="note des avis entre 0 et 1, corrigée quand le jeu a peu d'avis"),
+}
+
+#pour la fiche d'un jeu : on compare chaque chiffre du jeu a tous les autres jeux
+COMPARAISONS = {"hltb_main_hours": "durée de l'histoire", "average_playtime_hours": "temps joué",
+                "ratio_achevement": "ratio d'achèvement", "prix_usd": "prix", "wilson": "note (Wilson)",
+                "steam_reviews_count": "nombre d'avis"}
+#les jeux proches se cherchent sur les 4 variables du kmeans deja centrees reduites par preparation.py (colonnes z_)
+VARIABLES_PROCHES = ["z_" + v for v in VARIABLES_KMEANS]
 
 # les memes variables que dans exploration.py pour la matrice de correlation
 #et le nom qu'on affiche a la place du nom de la colonne sinon c'est illisible
@@ -230,11 +248,35 @@ def carte(points, colonne, couleurs, legende=False):
     afficher(fig, 650)
 
 
+# la carte de l'acp pour la fiche d'un jeu : le jeu en jaune et les jeux qui lui ressemblent en bleu
+#on zoome autour du jeu sinon les 10 jeux proches sont tous les uns sur les autres
+#rayon c'est la distance du 10e jeu proche, sur la carte il est forcement plus pres que ca (on perd 2 axes)
+def carte_proches(jeu, proches, rayon):
+    fond = df.dropna(subset=["axe1"])
+    fig = go.Figure(go.Scattergl(x=fond["axe1"], y=fond["axe2"], mode="markers", hoverinfo="skip",
+                                 marker=dict(color=GRIS, size=4, opacity=0.6)))
+    #pas de nom ecrit sur les jeux proches sinon ils se marchent dessus, on les voit en passant la souris et dans le tableau
+    fig.add_scatter(x=proches["axe1"], y=proches["axe2"], mode="markers", text=proches["name"], hoverinfo="text",
+                    marker=dict(color="#66c0f4", size=11, line=dict(color="white", width=1)))
+    fig.add_scatter(x=[jeu["axe1"]], y=[jeu["axe2"]], mode="markers", hoverinfo="skip",
+                    marker=dict(color="#f6d365", size=18, line=dict(color="white", width=2)))
+    fig.add_annotation(x=jeu["axe1"], y=jeu["axe2"], text=f"<b>{jeu['name']}</b>", bgcolor="#f6d365",
+                       font=dict(color="#0b1220", size=14), showarrow=False, yshift=24)
+    #memes titres d'axes que la carte de l'onglet acp
+    fig.update_xaxes(title="plus long, plus cher, et on en joue une plus petite partie", showticklabels=False,
+                     zerolinecolor=GRIS, range=[jeu["axe1"] - rayon, jeu["axe1"] + rayon])
+    fig.update_yaxes(title="mieux noté et plus rejoué", showticklabels=False, zerolinecolor=GRIS,
+                     range=[jeu["axe2"] - rayon, jeu["axe2"] + rayon])
+    fig.update_layout(showlegend=False)
+    afficher(fig, 520)
+
+
 df, inertie, correlations = charger()
 # on recupere la liste des genres a partir des colonnes genre_ en enlevant le prefixe
 GENRES = [c.replace("genre_", "") for c in df.columns if c.startswith("genre_")]
 
 #les 4 filtres sont dans la barre a gauche, ils servent aux onglets explorer, acp et k-means
+#la fiche jeu et le classement ont leurs propres choix
 st.sidebar.header("Filtres")
 genre = st.sidebar.selectbox("Genre", ["Tous"] + GENRES)
 prix = st.sidebar.slider("Prix maximum ($)", 0, 100, 100, step=5, help="100 = 100 $ et plus")
@@ -253,8 +295,8 @@ choix = df[garde].sort_values("steam_reviews_count", ascending=False)
 st.sidebar.caption(f"{len(choix)} jeux sur {len(df)}")
 
 st.title("Les joueurs finissent-ils leurs jeux ?")
-onglet_explorer, onglet_acp, onglet_kmeans, onglet_classement, onglet_correlations = st.tabs(
-    ["Explorer", "ACP", "K-means", "Classement", "Corrélations"])
+onglet_explorer, onglet_acp, onglet_kmeans, onglet_fiche, onglet_classement, onglet_correlations = st.tabs(
+    ["Explorer", "ACP", "K-means", "Fiche jeu", "Classement", "Corrélations"])
 
 # ---------------- explorer ----------------
 # les 4 chiffres cles, le nuage, les 3 barres des profils et le tableau en dessous
@@ -291,19 +333,7 @@ with onglet_explorer:
         st.markdown("**La liste des jeux sélectionnés**, du plus connu (le plus d'avis Steam) au moins connu. "
                     "On peut cliquer sur une colonne pour trier.")
         st.dataframe(choix[list(COLONNES_TABLEAU)].rename(columns=COLONNES_TABLEAU), hide_index=True, height=390,
-                     column_config={
-                         "Prix ($)": st.column_config.NumberColumn(format="%.2f"),
-                         "Durée HLTB (h)": st.column_config.NumberColumn(format="%.1f",
-                                                                          help="durée de l'histoire principale d'après HowLongToBeat"),
-                         "Temps joué (h)": st.column_config.NumberColumn(format="%.1f",
-                                                                         help="temps de jeu moyen des joueurs Steam"),
-                         "Ratio d'achèvement": st.column_config.NumberColumn(format="%.2f",
-                                                                             help="temps joué / durée de l'histoire, 1 = joué juste le temps de l'histoire"),
-                         "Prix par heure ($)": st.column_config.NumberColumn(format="%.2f",
-                                                                             help="prix / durée de l'histoire"),
-                         "Note (Wilson)": st.column_config.NumberColumn(format="%.2f",
-                                                                        help="note des avis entre 0 et 1, corrigée quand le jeu a peu d'avis"),
-                     })
+                     column_config=FORMAT_TABLEAU)
 
 # ---------------- acp ----------------
 # le tableau des inerties, ce que veut dire chaque axe, puis la carte des jeux coloree par genre
@@ -392,6 +422,69 @@ with onglet_kmeans:
     with droite:
         st.markdown("score de silhouette")
         afficher(courbe_k(tableau_k, "silhouette", k), 260)
+
+# ---------------- fiche jeu ----------------
+# on choisit un jeu et on voit tout ce qu'on a calcule dessus puis les jeux qui lui ressemblent le plus
+with onglet_fiche:
+    #les jeux du plus connu au moins connu comme ca les jeux connus sont en haut de la liste
+    #quelques jeux ont le meme nom, dans ce cas on prend celui qui a le plus d'avis
+    jeux = df.sort_values("steam_reviews_count", ascending=False)
+    noms = jeux["name"].drop_duplicates().tolist()
+    nom = st.selectbox("Jeu", noms, index=noms.index("Stardew Valley"), help="on peut taper le nom du jeu pour le chercher")
+    jeu = jeux[jeux["name"] == nom].iloc[0]
+
+    #l'image du jeu vient directement de steam avec son appid
+    gauche, droite = st.columns([1, 2], gap="large")
+    gauche.image(f"https://cdn.akamai.steamstatic.com/steam/apps/{int(jeu['steam_appid'])}/header.jpg")
+    with droite:
+        st.subheader(nom)
+        #genre_principal est vide quand le jeu n'a aucun des 7 genres de la discriminante
+        genre_jeu = jeu["genre_principal"] if jeu["genre_principal"] else "aucun des 7 genres"
+        st.markdown(f"Sorti le **{jeu['release_date']}**. Genre principal : **{genre_jeu}**. "
+                    f"Profil : **{jeu['profil']}**. Cluster (k = 4) : **{jeu['cluster_4']}**.")
+        st.caption("Genres Steam : " + jeu["genres"].replace("|", ", "))
+
+    c1, c2, c3, c4, c5 = st.columns(5)
+    c1.metric("prix", "gratuit" if jeu["prix_usd"] == 0 else f"{jeu['prix_usd']:.2f} $", border=True)
+    c2.metric("durée de l'histoire", f"{jeu['hltb_main_hours']:.1f} h", border=True, help="d'après HowLongToBeat")
+    c3.metric("temps joué", f"{jeu['average_playtime_hours']:.1f} h", border=True, help="d'après Steam")
+    c4.metric("ratio d'achèvement", f"{jeu['ratio_achevement']:.2f}", border=True,
+              help="temps joué / durée de l'histoire, 1 = joué juste le temps de l'histoire")
+    c5.metric("avis positifs", f"{jeu['steam_reviews_percent']:.0f} %", border=True,
+              help=f"sur {jeu['steam_reviews_count']:,.0f} avis Steam".replace(",", " "))
+
+    #pour chaque chiffre la part des jeux qui ont un chiffre plus petit
+    #ex : 90 % sur la duree ca veut dire que l'histoire est plus longue que celle de 90 % des jeux
+    st.markdown(f"**Comparé aux {len(df):,} jeux**".replace(",", " ") +
+                " : 90 % veut dire que le jeu a un chiffre plus grand que 90 % des jeux. Le trait du milieu c'est la médiane.")
+    parts = [(df[colonne] < jeu[colonne]).mean() * 100 for colonne in COMPARAISONS]
+    fig = go.Figure(go.Bar(x=parts, y=list(COMPARAISONS.values()), orientation="h", marker_color="#66c0f4",
+                           text=[f"{p:.0f} %" for p in parts], hoverinfo="skip"))
+    fig.update_traces(textposition="outside", cliponaxis=False)
+    fig.add_vline(x=50, line_dash="dot", line_color="#d6dde8")
+    fig.update_xaxes(range=[0, 110], visible=False)
+    fig.update_yaxes(autorange="reversed")
+    afficher(fig, 300)
+
+    #les jeux proches : distance entre le jeu et tous les autres sur les 4 variables du kmeans
+    #c'est la meme distance que celle du kmeans, plus elle est petite plus les jeux se ressemblent
+    st.markdown("**Les 10 jeux qui lui ressemblent le plus** (même durée, même ratio d'achèvement, même prix et même note)")
+    meme_genre = st.checkbox("seulement des jeux du même genre principal", disabled=not jeu["genre_principal"])
+    autres = df[df["name"] != nom]
+    #la case peut rester cochee quand on passe a un jeu sans genre principal, dans ce cas on l'ignore
+    if meme_genre and jeu["genre_principal"]:
+        autres = autres[autres["genre_principal"] == jeu["genre_principal"]]
+    #la ligne du jeu melange du texte et des chiffres donc on remet ses 4 valeurs en nombres avant de soustraire
+    ecarts = autres[VARIABLES_PROCHES] - jeu[VARIABLES_PROCHES].astype(float)
+    distance = np.sqrt((ecarts ** 2).sum(axis=1)).nsmallest(10)
+    proches = autres.loc[distance.index]
+
+    st.caption("La carte de l'ACP zoomée autour du jeu : en jaune le jeu choisi, en bleu les 10 jeux proches. "
+               "La carte n'a que 2 axes sur 4, donc deux jeux proches sur la carte ne sont pas forcément dans la liste.")
+    #un peu de marge autour du 10e jeu et au moins 0.5 pour que la carte soit jamais trop zoomee
+    carte_proches(jeu, proches, max(distance.max() * 1.2, 0.5))
+    st.dataframe(proches[list(COLONNES_TABLEAU)].rename(columns=COLONNES_TABLEAU), hide_index=True,
+                 column_config=FORMAT_TABLEAU)
 
 # ---------------- classement ----------------
 # on choisit un genre et un budget et on voit les jeux qui donnent le plus d'heures pour le prix

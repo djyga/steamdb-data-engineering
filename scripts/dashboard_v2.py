@@ -3,14 +3,21 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
+import sys
 from pathlib import Path
 from sklearn.cluster import KMeans
 from sklearn.decomposition import PCA
 from sklearn.metrics import silhouette_score
 from sklearn.preprocessing import StandardScaler
-from exploration import profil_achevement, genre_principal, kmeans, VARIABLES_KMEANS
 
-# version streamlit de dashboard.py : memes pages, memes filtres et memes graphiques
+# on reprend les fonctions de scripts/methode pour avoir exactement les memes resultats que l'analyse
+sys.path.insert(0, str(Path(__file__).resolve().parent / "methode"))
+from const import VARIABLES_KMEANS
+from clean_data import genre_principal
+from evaluation import profil_achevement
+from k_means import kmeans
+
+# tableau de bord streamlit : filtres, carte de l'acp, k-means et classement
 # le theme (couleurs, police) est dans .streamlit/config.toml
 # on le lance depuis la racine du projet avec : streamlit run scripts/dashboard_v2.py
 
@@ -33,7 +40,7 @@ REPERES_CARTE = ["Stardew Valley", "Balatro", "A Short Hike", "Valheim", "Dota 2
 COULEURS_GENRES = {"RPG": "#66c0f4", "Action": "#ef6f6c", "Casual": "#a4d007", "Strategy": "#f6d365",
                    "Simulation": "#c58af9", "Adventure": "#4fd1c5", "Racing": "#f0a35e"}
 
-#nom des clusters pour k = 3 et k = 4 d'apres les medianes que kmeans() affiche dans exploration.py
+#nom des clusters pour k = 3 et k = 4 d'apres les medianes que kmeans() affiche dans methode/k_means.py
 #les couleurs suivent les profils : rouge quand c'est abandonne, bleu quand c'est fini, vert quand c'est rejoue
 NOMS_CLUSTERS = {
     3: {0: "fini et bien noté", 1: "abandonné", 2: "petit et rejoué"},
@@ -77,7 +84,7 @@ COMPARAISONS = {"hltb_main_hours": "durée de l'histoire", "average_playtime_hou
 #les jeux proches se cherchent sur les 4 variables du kmeans deja centrees reduites par preparation.py (colonnes z_)
 VARIABLES_PROCHES = ["z_" + v for v in VARIABLES_KMEANS]
 
-# les memes variables que dans exploration.py pour la matrice de correlation
+# les memes variables que dans methode/const.py pour la matrice de correlation
 #et le nom qu'on affiche a la place du nom de la colonne sinon c'est illisible
 VARIABLES_CORR = {
     "log_hltb_main_hours": "Durée histoire", "log_hltb_complete_hours": "Durée 100 %",
@@ -98,7 +105,7 @@ def charger():
     df = pd.read_csv(CLEAN_DIR / "steam_clean.csv")
     df["annee"] = pd.to_datetime(df["release_date"], errors="coerce").dt.year
     df["heures_par_dollar"] = df["average_playtime_hours"] / df["prix_usd"]
-    #on prend la fonction profil_achevement de exploration comme ca c'est les meme profils que dans l'analyse
+    #on prend la fonction profil_achevement de methode/evaluation.py comme ca c'est les meme profils que dans l'analyse
     df["profil"] = df["ratio_achevement"].apply(profil_achevement).map(PROFILS)
     df = genre_principal(df)
 
@@ -111,7 +118,7 @@ def charger():
     df.loc[donnees.index, "axe1"] = coords[:, 0]
     df.loc[donnees.index, "axe2"] = coords[:, 1]
 
-    #tableau des inerties comme dans acp() de exploration.py avec en plus la valeur propre
+    #tableau des inerties comme dans acp() de methode/acp.py avec en plus la valeur propre
     #les variables sont standardisees donc la somme des valeurs propres fait 4 (une par variable)
     axes = ["axe " + str(i + 1) for i in range(len(VARIABLES_KMEANS))]
     inertie = pd.DataFrame({"axe": axes, "valeur_propre": modele.explained_variance_,
@@ -123,14 +130,14 @@ def charger():
         for j in range(len(VARIABLES_KMEANS)):
             correlations.iloc[j, i] = np.corrcoef(z[:, j], coords[:, i])[0, 1]
 
-    #le kmeans de exploration.py avec k = 3 et k = 4, chaque fois dans une colonne a part pour pouvoir comparer
+    #le kmeans de methode/k_means.py avec k = 3 et k = 4, chaque fois dans une colonne a part pour pouvoir comparer
     for k in [3, 4]:
         df = kmeans(df, k)
         df["cluster_" + str(k)] = df["cluster"].map(NOMS_CLUSTERS[k])
     return df, inertie, correlations
 
 
-# methode du coude et silhouette pour k de 2 a 8, pareil que choisir_k() dans exploration.py
+# methode du coude et silhouette pour k de 2 a 8, pareil que choisir_k() dans methode/k_means.py
 #la silhouette sur 19 000 jeux c'est long (40 s) donc persist="disk" garde le resultat meme si on relance streamlit
 @st.cache_data(persist="disk", show_spinner=False)
 def choisir_k():
@@ -316,7 +323,7 @@ with onglet_explorer:
         nuage(choix)
 
         #sur 100 jeux combien sont abandonnes, finis ou rejoues
-        #sous chaque barre on ecrit la regle de profil_achevement dans exploration.py
+        #sous chaque barre on ecrit la regle de profil_achevement dans methode/evaluation.py
         st.markdown("**Sur 100 jeux, combien sont abandonnés, finis ou rejoués ?**")
         regles = {"abandonné": "abandonné<br>on joue moins de la moitié de l'histoire",
                   "fini": "fini<br>on joue entre la moitié et 1,5 fois l'histoire",
@@ -378,7 +385,7 @@ with onglet_kmeans:
     points = choix.dropna(subset=["axe1"])
     st.markdown("Le K-means range les jeux en **k groupes** (clusters) de jeux qui se ressemblent sur les mêmes 4 chiffres. "
                 "On les montre sur la carte de l'ACP.")
-    #on peut comparer k = 3 et k = 4 (4 c'est le k de exploration.py)
+    #on peut comparer k = 3 et k = 4 (4 c'est le k de methode/main.py)
     k = st.radio("Nombre de clusters (k)", [3, 4], index=1, horizontal=True)
     if points.empty:
         st.warning("Aucun jeu ne correspond aux filtres.")
@@ -411,7 +418,7 @@ with onglet_kmeans:
                      })
 
     #le choix de k se fait sur tous les jeux, pas sur les jeux filtres
-    #a gauche le coude et a droite la silhouette comme dans choisir_k() de exploration.py
+    #a gauche le coude et a droite la silhouette comme dans choisir_k() de methode/k_means.py
     st.markdown("**Choisir k** (sur tous les jeux)")
     with st.spinner("calcul du coude et de la silhouette..."):
         tableau_k = choisir_k()
